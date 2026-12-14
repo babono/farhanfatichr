@@ -1,0 +1,63 @@
+# Farhan Fatich Ridwan — portfolio
+
+Next.js 16 (App Router) + Tailwind CSS 4, built from the final frames in the Figma file.
+
+## Run it
+
+```bash
+npm install
+cp .env.example .env.local   # then paste the Notion token into it
+npm run dev     # http://localhost:3000
+npm run build   # production build
+```
+
+The same two variables (`NOTION_TOKEN`, `NOTION_DATABASE_ID`) must be set on the host (e.g. Vercel project settings) for deploys.
+
+## Pages
+
+| Route | Figma frame |
+| --- | --- |
+| `/` | Farhan Fatich Ridwan · Portfolio template |
+| `/work/amerta-wangsa-naga-besukih` | Amerta Wangsa & Naga Besukih |
+| `/work/warnet-war-on-the-bandwidth` | WarNet: War on The Bandwidth |
+| `/work/karakter-kemandirian` | Karakter Kemanusiaan |
+
+## Editing projects in Notion
+
+Projects live in the **Farhan Fatich Ridwan Portfolio** database. Each row is one project; only rows with **Published** ticked appear, ordered by **Order**. Changes show up on the site within an hour.
+
+| Column | Used for |
+| --- | --- |
+| Name | Title on cards and the next-project banner |
+| Slug | URL: `/work/<slug>` |
+| Order | Position in the list; also gives the 01 / 02 / 03 numbers |
+| Category | Label above the title |
+| Display Title | Big title on the project page; press Shift+Enter for a line break |
+| Title Size | Optional font size of the big title (px at 1440 wide, default 76) |
+| Summary | Text on the home page card |
+| Intro | Lead paragraph on the project page |
+| Tags | Chips on the home page card |
+| Facts | Facts box, one `Label: Value` per line |
+| Cover | Image on the home page card |
+| Published | Show the project on the site |
+
+The page body is the case study:
+
+- **Images before the first heading** are the large featured artwork. Put images side by side in columns to show them together.
+- **Heading 3** is a section's small label (e.g. "Background"); the number is added automatically. **Heading 2** right after it is the section title.
+- **Paragraphs** are the section text. Bold, italic and links carry over.
+- **An image**, or **images side by side in columns**, form a row; images in a row are shown at the same height.
+- **Text in one column next to an image in another** puts the image beside the text.
+- **Image captions**: `Visible caption | alt text`, or `| alt text` for no visible caption. Alt text describes the image for screen readers.
+
+Images are shown as uploaded, so crop them before uploading. The images seeded from Figma already include their framing and grey backgrounds.
+
+## Where things live
+
+- `src/lib/notion.ts`: reads the database and turns each page into a `Project`.
+- `src/lib/content.ts`: the only place pages read project data from (`getProjects`, `getProject`, `getNextProject`), cached for an hour with `"use cache"` + `cacheLife("hours")`.
+- `src/app/media/[kind]/[id]/[key]/route.ts`: serves Notion images. Notion's file links expire after an hour, so this asks Notion for a fresh link on each request; the `key` changes when an image is replaced, so responses are cached for good. It only serves images that appear on the site.
+- `src/content/types.ts`: the content model.
+- `src/content/site.ts`: home page copy (intro, capabilities, about, contact links).
+- `src/app/globals.css`: design tokens (colours, tracking), the `display-*` fluid type utility (`display-68` = 68px at 1440 wide, scaling down to half on small screens) and the sticker animation.
+- `public/images/`: the home page portrait.

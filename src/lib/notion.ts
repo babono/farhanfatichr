@@ -1,0 +1,334 @@
+import "server-only";
+import { imageSize } from "image-size";
+import type { CaseStudySection, Media, Paragraph, Project } from "@/content/types";
+
+/*
+ * Reads the portfolio from the Notion database.
+ *
+ * One database row per project. Columns hold the card and intro fields; the
+ * page body holds the case study:
+ *   - images before the first heading are the featured artwork
+ *   - Heading 3 is a section's eyebrow, Heading 2 starts the section
+ *   - paragraphs are the section copy
+ *   - an image, or images side by side in columns, form a row
+ *   - text in one column next to an image in another puts the image beside the copy
+ * Image captions are "Visible caption | alt text", or "| alt text" to hide the caption.
+ *
+ * Notion's file links expire after an hour, so images are served through
+ * `/media/...` (see `src/app/media`), which asks Notion for a fresh link.
+ */
+
+const API = "https://api.notion.com/v1";
+
+type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+function credentials() {
+  const token = process.env.NOTION_TOKEN;
+  const databaseId = process.env.NOTION_DATABASE_ID;
+  if (!token || !databaseId) {
+    throw new Error("Set NOTION_TOKEN and NOTION_DATABASE_ID in .env.local (see README).");
+  }
+  return { token, databaseId };
+}
+
+/** Runs at most `max` tasks at once; the rest wait their turn. */
+function limiter(max: number) {
+  let active = 0;
+  const queue: (() => void)[] = [];
+  return async <T>(task: () => Promise<T>): Promise<T> => {
+    if (active < max) active++;
+    else await new Promise<void>((resolve) => queue.push(resolve));
+    try {
+      return await task();
+    } finally {
+      const next = queue.shift();
+      if (next) next();
+      else active--;
+    }
+  };
+}
+
+// Notion allows ~3 requests a second on average.
+const notionSlot = limiter(3);
+const imageSlot = limiter(8);
+
+export async function notion(path: string, body?: Json): Promise<Json> {
+  const { token } = credentials();
+  for (let attempt = 0; ; attempt++) {
+    const res = await notionSlot(() =>
+      fetch(`${API}/${path}`, {
+      method: body ? "POST" : "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Notion-Version": "2025-09-03",
+        "Content-Type": "application/json",
+      },
+        body: body ? JSON.stringify(body) : undefined,
+      }),
+    );
+    if (res.status === 429 && attempt < 5) {
+      const wait = Number(res.headers.get("retry-after")) || attempt + 1;
+      await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+      continue;
+    }
+    if (!res.ok) throw new Error(`Notion ${path}: ${res.status} ${await res.text()}`);
+    return res.json();
+  }
+}
+
+async function children(blockId: string): Promise<Json[]> {
+  const blocks: Json[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await notion(
+      `blocks/${blockId}/children?page_size=100${cursor ? `&start_cursor=${cursor}` : ""}`,
+    );
+    blocks.push(...page.results);
+    cursor = page.has_more ? page.next_cursor : undefined;
+  } while (cursor);
+  return blocks;
+}
+
+// ---------------------------------------------------------------------------
+// Images
+
+type NotionFile = { type: "file"; file: { url: string } } | { type: "external"; external: { url: string } };
+
+/** The current (signed) URL of a Notion file object. */
+export const fileUrl = (file: NotionFile) => (file.type === "file" ? file.file.url : file.external.url);
+
+/**
+ * A stable key for the file behind a URL. Notion stores uploads at
+ * `/<workspace>/<file id>/<name>`; the file id changes when the image is replaced,
+ * which busts caches, while the signature in the query string is ignored.
+ */
+function fileKey(url: string) {
+  const { pathname, hostname } = new URL(url);
+  const parts = pathname.split("/").filter(Boolean);
+  if (hostname.endsWith("amazonaws.com") && parts.length >= 2) {
+    return `${parts.at(-2)}-${parts.at(-1)}`.replace(/[^\w.-]/g, "");
+  }
+  // External image: hash the URL.
+  let hash = 0;
+  for (const char of url) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return `ext-${(hash >>> 0).toString(36)}`;
+}
+
+/** Reads width and height from the start of the image file. */
+async function measure(url: string): Promise<{ width: number; height: number }> {
+  for (const range of ["bytes=0-131071", undefined]) {
+    const bytes = await imageSlot(async () => {
+      const res = await fetch(url, { headers: range ? { Range: range } : {} });
+      if (!res.ok) throw new Error(`Image ${res.status}: ${url.split("?")[0]}`);
+      return new Uint8Array(await res.arrayBuffer());
+    });
+    try {
+      const size = imageSize(bytes);
+      const turned = (size.orientation ?? 1) >= 5;
+      return turned ? { width: size.height, height: size.width } : size;
+    } catch (error) {
+      if (!range) throw error; // header wasn't in the first bytes: retry with the whole file
+    }
+  }
+  throw new Error("unreachable");
+}
+
+function parseCaption(raw: string, fallbackAlt: string) {
+  const [caption, alt] = splitOnce(raw, "|");
+  return { caption: caption || undefined, alt: alt || caption || fallbackAlt };
+}
+
+async function toMedia(kind: "block" | "cover", id: string, file: NotionFile, rawCaption: string, fallbackAlt: string) {
+  const url = fileUrl(file);
+  const size = await measure(url);
+  return {
+    src: `/media/${kind}/${id}/${fileKey(url)}`,
+    ...parseCaption(rawCaption, fallbackAlt),
+    ...size,
+  } satisfies Media;
+}
+
+/** Splits at the first `separator`; both halves trimmed, the second empty if absent. */
+function splitOnce(value: string, separator: string): [string, string] {
+  const at = value.indexOf(separator);
+  if (at === -1) return [value.trim(), ""];
+  return [value.slice(0, at).trim(), value.slice(at + separator.length).trim()];
+}
+
+// ---------------------------------------------------------------------------
+// Rich text
+
+const plain = (items: Json[] = []) => items.map((item) => item.plain_text).join("");
+
+const toParagraph = (items: Json[]): Paragraph =>
+  items.map((item) => ({
+    text: item.plain_text,
+    bold: item.annotations?.bold || undefined,
+    italic: item.annotations?.italic || undefined,
+    href: item.href ?? undefined,
+  }));
+
+// ---------------------------------------------------------------------------
+// Page body
+
+type DraftSection = Omit<CaseStudySection, "aside" | "rows"> & {
+  aside?: Promise<Media>;
+  rows: Promise<Media>[][];
+};
+
+const allRows = <T>(rows: Promise<T>[][]) => Promise.all(rows.map((row) => Promise.all(row)));
+
+async function parseBody(pageId: string, title: string) {
+  const blocks = await children(pageId);
+
+  // Fetch the contents of every column up front, in parallel.
+  const columnsOf = new Map<string, Json[][]>();
+  await Promise.all(
+    blocks
+      .filter((block) => block.type === "column_list")
+      .map(async (block) => {
+        const columns = await children(block.id);
+        columnsOf.set(block.id, await Promise.all(columns.map((column) => children(column.id))));
+      }),
+  );
+
+  // Walk the blocks, starting every image measurement as we go.
+  const featured: Promise<Media>[][] = [];
+  const sections: DraftSection[] = [];
+  let section: DraftSection | undefined;
+  let eyebrow = "";
+
+  const image = (block: Json) =>
+    toMedia("block", block.id, block.image, plain(block.image.caption), section?.title ?? title);
+  const addRow = (row: Promise<Media>[]) => {
+    if (row.length) (section ? section.rows : featured).push(row);
+  };
+  const isImageColumn = (column: Json[]) => column.length > 0 && column.every((b) => b.type === "image");
+
+  for (const block of blocks) {
+    switch (block.type) {
+      case "heading_3":
+        eyebrow = plain(block.heading_3.rich_text);
+        break;
+      case "heading_1":
+      case "heading_2": {
+        const number = String(sections.length + 1).padStart(2, "0");
+        section = {
+          eyebrow: eyebrow ? `${number} / ${eyebrow}` : number,
+          title: plain(block[block.type].rich_text),
+          body: [],
+          rows: [],
+        };
+        sections.push(section);
+        eyebrow = "";
+        break;
+      }
+      case "paragraph":
+        if (section && block.paragraph.rich_text.length) section.body.push(toParagraph(block.paragraph.rich_text));
+        break;
+      case "image":
+        addRow([image(block)]);
+        break;
+      case "column_list": {
+        const columns = columnsOf.get(block.id) ?? [];
+        if (columns.every(isImageColumn)) {
+          addRow(columns.flat().map(image));
+        } else if (section) {
+          // Copy beside an image.
+          for (const b of columns.flat()) {
+            if (b.type === "paragraph" && b.paragraph.rich_text.length) {
+              section.body.push(toParagraph(b.paragraph.rich_text));
+            } else if (b.type === "image" && !section.aside) {
+              section.aside = image(b);
+            }
+          }
+        }
+        break;
+      }
+    }
+  }
+
+  // Wait for every image at once (all handlers attached before any can fail).
+  const [featuredMedia, sectionMedia] = await Promise.all([
+    allRows(featured),
+    Promise.all(
+      sections.map((draft) =>
+        Promise.all([draft.aside, allRows(draft.rows)]).then(([aside, rows]) => ({ ...draft, aside, rows })),
+      ),
+    ),
+  ]);
+  return { featured: featuredMedia, sections: sectionMedia };
+}
+
+// ---------------------------------------------------------------------------
+// Database
+
+async function dataSourceId() {
+  const { databaseId } = credentials();
+  const database = await notion(`databases/${databaseId}`);
+  return database.data_sources[0].id as string;
+}
+
+const text = (prop: Json | undefined) => plain(prop?.rich_text ?? prop?.title);
+
+async function toProject(page: Json, index: number): Promise<Project> {
+  const p = page.properties;
+  const title = text(p.Name);
+  const cover = p.Cover?.files?.[0];
+  if (!cover) throw new Error(`Project "${title}" has no Cover image in Notion.`);
+
+  const [coverMedia, body] = await Promise.all([
+    toMedia("cover", page.id, cover, `| ${title}`, title),
+    parseBody(page.id, title),
+  ]);
+
+  return {
+    slug: text(p.Slug) || slugify(title),
+    number: String(index + 1).padStart(2, "0"),
+    category: p.Category?.select?.name ?? "",
+    title,
+    displayTitle: text(p["Display Title"]) || title,
+    displayTitleSize: p["Title Size"]?.number ?? undefined,
+    summary: text(p.Summary),
+    intro: text(p.Intro),
+    tags: (p.Tags?.multi_select ?? []).map((tag: Json) => tag.name),
+    facts: text(p.Facts)
+      .split("\n")
+      .map((line) => splitOnce(line, ":"))
+      .filter(([label, value]) => label && value)
+      .map(([label, value]) => ({ label, value })),
+    cover: coverMedia,
+    ...body,
+  };
+}
+
+const slugify = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^\w\s-]/g, "")
+    .trim()
+    .replace(/[\s_-]+/g, "-");
+
+/** Published projects, in the order of the Order column. */
+export async function fetchProjects(): Promise<Project[]> {
+  const result = await notion(`data_sources/${await dataSourceId()}/query`, {
+    filter: { property: "Published", checkbox: { equals: true } },
+    sorts: [{ property: "Order", direction: "ascending" }],
+  });
+  return Promise.all(result.results.map(toProject));
+}
+
+/** A fresh, signed URL for an image the site serves at `/media/<kind>/<id>/...`. */
+export async function freshImageUrl(kind: string, id: string): Promise<string | undefined> {
+  if (kind === "block") {
+    const block = await notion(`blocks/${id}`);
+    return block.type === "image" ? fileUrl(block.image) : undefined;
+  }
+  if (kind === "cover") {
+    const page = await notion(`pages/${id}`);
+    const file = page.properties?.Cover?.files?.[0];
+    return file ? fileUrl(file) : undefined;
+  }
+  return undefined;
+}

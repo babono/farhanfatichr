@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+/* Design tokens from the Figma file. */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #202020;
+  --color-muted: #595959;
+  --color-rule: #e4e4e4;
+  --color-chip: #efefef;
+  --color-card: #f9f7f0;
+  --color-stage: #f4f4f4;
+  --color-feature: #ececec;
+  --color-nav: #f7f7f7;
+  --color-accent: #ff573c;
+  --color-primary: #6878da;
+  --color-highlight: #fef47b;
+  --color-on-primary: #efefef;
+  --color-on-primary-muted: #d6d6d6;
+
+  --tracking-display: -0.03em;
+  --tracking-label: 0.05em;
+
+  /* Capability stickers: bob and sway around their own tilt (--r). */
+  --animate-sticker-float: sticker-float 4.5s ease-in-out infinite;
+
+  @keyframes sticker-float {
+    0%,
+    100% {
+      transform: translateY(0) rotate(var(--r));
+    }
+    33% {
+      transform: translateY(-7px) rotate(calc(var(--r) + 2.5deg));
+    }
+    66% {
+      transform: translateY(-2px) rotate(calc(var(--r) - 2deg));
+    }
+  }
+}
+
+/*
+ * Fluid display type: exact Figma size at 1440px wide, scaling down with the
+ * viewport to half of that size. Usage: `display-68` for a 68px headline.
+ */
+@utility display-* {
+  font-size: clamp(
+    calc(--value(integer) * 0.5px),
+    calc(--value(integer) * 100vw / 1440),
+    calc(--value(integer) * 1px)
+  );
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: #ffffff;
+  color: var(--color-ink);
+}
+
+::selection {
+  background: var(--color-highlight);
+  color: var(--color-ink);
+}
