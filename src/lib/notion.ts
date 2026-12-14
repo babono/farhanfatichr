@@ -102,7 +102,7 @@ export const fileUrl = (file: NotionFile) => (file.type === "file" ? file.file.u
  * `/<workspace>/<file id>/<name>`; the file id changes when the image is replaced,
  * which busts caches, while the signature in the query string is ignored.
  */
-function fileKey(url: string) {
+export function fileKey(url: string) {
   const { pathname, hostname } = new URL(url);
   const parts = pathname.split("/").filter(Boolean);
   if (hostname.endsWith("amazonaws.com") && parts.length >= 2) {

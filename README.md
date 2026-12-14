@@ -56,7 +56,7 @@ Images are shown as uploaded, so crop them before uploading. The images seeded f
 
 - `src/lib/notion.ts`: reads the database and turns each page into a `Project`.
 - `src/lib/content.ts`: the only place pages read project data from (`getProjects`, `getProject`, `getNextProject`), cached for an hour with `"use cache"` + `cacheLife("hours")`.
-- `src/app/media/[kind]/[id]/[key]/route.ts`: serves Notion images. Notion's file links expire after an hour, so this asks Notion for a fresh link on each request; the `key` changes when an image is replaced, so responses are cached for good. It only serves images that appear on the site.
+- `src/app/media/[kind]/[id]/[key]/route.ts`: serves Notion images. Notion's file links expire after an hour, so this asks Notion for a fresh link on each request; the `key` changes when an image is replaced, so responses are cached for good. Each request is a single Notion lookup, so it stays fast even on a cold server.
 - `src/content/types.ts`: the content model.
 - `src/content/site.ts`: home page copy (intro, capabilities, about, contact links).
 - `src/app/globals.css`: design tokens (colours, tracking), the `display-*` fluid type utility (`display-68` = 68px at 1440 wide, scaling down to half on small screens) and the sticker animation.
