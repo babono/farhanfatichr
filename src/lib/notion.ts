@@ -1,4 +1,6 @@
 import "server-only";
+import { open, readFile, rename, rm, mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { imageSize } from "image-size";
 import type { CaseStudySection, Media, Paragraph, Project } from "@/content/types";
 
@@ -66,7 +68,7 @@ export async function notion(path: string, body?: Json): Promise<Json> {
         body: body ? JSON.stringify(body) : undefined,
       }),
     );
-    if (res.status === 429 && attempt < 5) {
+    if (res.status === 429 && attempt < 8) {
       const wait = Number(res.headers.get("retry-after")) || attempt + 1;
       await new Promise((resolve) => setTimeout(resolve, wait * 1000));
       continue;
@@ -312,6 +314,13 @@ const slugify = (s: string) =>
 
 /** Published projects, in the order of the Order column. */
 export async function fetchProjects(): Promise<Project[]> {
+  // `next build` renders pages in several worker processes at once; without
+  // sharing, each would load everything from Notion and trip its rate limit.
+  if (process.env.NEXT_PHASE === "phase-production-build") return shared(loadProjects);
+  return loadProjects();
+}
+
+async function loadProjects(): Promise<Project[]> {
   const result = await notion(`data_sources/${await dataSourceId()}/query`, {
     filter: { property: "Published", checkbox: { equals: true } },
     sorts: [{ property: "Order", direction: "ascending" }],
@@ -331,4 +340,41 @@ export async function freshImageUrl(kind: string, id: string): Promise<string | 
     return file ? fileUrl(file) : undefined;
   }
   return undefined;
+}
+
+/**
+ * During a build, lets one worker load from Notion and the rest read its
+ * result from `.next/cache`. Workers of the same build share a parent process,
+ * so its pid scopes the snapshot to this build.
+ */
+async function shared<T>(load: () => Promise<T>): Promise<T> {
+  const dir = path.join(process.cwd(), ".next", "cache");
+  const file = path.join(dir, `notion-${process.ppid}.json`);
+  const lock = `${file}.lock`;
+  await mkdir(dir, { recursive: true });
+
+  const deadline = Date.now() + 10 * 60_000;
+  while (Date.now() < deadline) {
+    try {
+      return JSON.parse(await readFile(file, "utf8"));
+    } catch {
+      // Not written yet.
+    }
+    const handle = await open(lock, "wx").catch(() => undefined);
+    if (!handle) {
+      // Another worker is loading; wait for it.
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      continue;
+    }
+    try {
+      const data = await load();
+      await writeFile(`${file}.tmp`, JSON.stringify(data));
+      await rename(`${file}.tmp`, file);
+      return data;
+    } finally {
+      await handle.close();
+      await rm(lock, { force: true });
+    }
+  }
+  throw new Error("Timed out waiting for another build worker to load Notion content.");
 }
