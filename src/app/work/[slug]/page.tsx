@@ -5,13 +5,6 @@ import { CaseStudy, NextProject, ProjectIntro } from "@/components/project-secti
 import { ProjectHeader } from "@/components/site-chrome";
 import { getNextProject, getProject, getProjects } from "@/lib/content";
 
-const shareImage = {
-  url: "/opengraph-image.png",
-  width: 1200,
-  height: 600,
-  alt: "Farhan's Portfolio: portrait of Farhan Fatich Ridwan, illustrator with a product designer's mind.",
-};
-
 export async function generateStaticParams() {
   const projects = await getProjects();
   return projects.map((project) => ({ slug: project.slug }));
@@ -25,9 +18,9 @@ export async function generateMetadata({ params }: PageProps<"/work/[slug]">): P
   return {
     title: project.title,
     description: project.intro,
-    // Setting these per page replaces the root ones, so the share image is repeated here.
-    openGraph: { title, description: project.intro, images: [shareImage] },
-    twitter: { card: "summary_large_image", title, description: project.intro, images: [shareImage] },
+    // The share image comes from opengraph-image.tsx / twitter-image.tsx next to this page.
+    openGraph: { title, description: project.intro },
+    twitter: { card: "summary_large_image", title, description: project.intro },
   };
 }
 
