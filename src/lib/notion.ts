@@ -54,11 +54,29 @@ function limiter(max: number) {
 const notionSlot = limiter(3);
 const imageSlot = limiter(8);
 
+/** True for dropped connections and resets, which are worth retrying (HTTP errors are not). */
+function isNetworkError(error: unknown) {
+  const e = error as { code?: string; cause?: { code?: string } };
+  return error instanceof TypeError || /^(ECONNRESET|ETIMEDOUT|EPIPE|UND_ERR)/.test(e?.cause?.code ?? e?.code ?? "");
+}
+
+/** Runs `fn` again, with backoff, when the network drops mid-request. */
+export async function withRetry<T>(fn: () => Promise<T>, tries = 4): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      if (attempt >= tries || !isNetworkError(error)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 400 * 2 ** attempt));
+    }
+  }
+}
+
 export async function notion(path: string, body?: Json): Promise<Json> {
   const { token } = credentials();
   for (let attempt = 0; ; attempt++) {
     const res = await notionSlot(() =>
-      fetch(`${API}/${path}`, {
+      withRetry(() => fetch(`${API}/${path}`, {
       method: body ? "POST" : "GET",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -66,7 +84,7 @@ export async function notion(path: string, body?: Json): Promise<Json> {
         "Content-Type": "application/json",
       },
         body: body ? JSON.stringify(body) : undefined,
-      }),
+      })),
     );
     if (res.status === 429 && attempt < 8) {
       const wait = Number(res.headers.get("retry-after")) || attempt + 1;
@@ -119,11 +137,13 @@ export function fileKey(url: string) {
 /** Reads width and height from the start of the image file. */
 async function measure(url: string): Promise<{ width: number; height: number }> {
   for (const range of ["bytes=0-131071", undefined]) {
-    const bytes = await imageSlot(async () => {
-      const res = await fetch(url, { headers: range ? { Range: range } : {} });
-      if (!res.ok) throw new Error(`Image ${res.status}: ${url.split("?")[0]}`);
-      return new Uint8Array(await res.arrayBuffer());
-    });
+    const bytes = await imageSlot(() =>
+      withRetry(async () => {
+        const res = await fetch(url, { headers: range ? { Range: range } : {} });
+        if (!res.ok) throw new Error(`Image ${res.status}: ${url.split("?")[0]}`);
+        return new Uint8Array(await res.arrayBuffer());
+      }),
+    );
     try {
       const size = imageSize(bytes);
       const turned = (size.orientation ?? 1) >= 5;

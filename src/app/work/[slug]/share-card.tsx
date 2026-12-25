@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ImageResponse } from "next/og";
 import sharp from "sharp";
 import { getProject, getProjects } from "@/lib/content";
-import { freshImageUrl } from "@/lib/notion";
+import { freshImageUrl, withRetry } from "@/lib/notion";
 
 /*
  * Share card for a project page, in the style of the site-wide card
@@ -41,9 +41,12 @@ async function coverDataUrl(src: string): Promise<string | undefined> {
   const [, , kind, id] = src.split("/"); // /media/<kind>/<id>/<key>
   const url = await freshImageUrl(kind, id);
   if (!url) return undefined;
-  const res = await fetch(url);
-  if (!res.ok) return undefined;
-  const jpeg = await sharp(Buffer.from(await res.arrayBuffer()))
+  const image = await withRetry(async () => {
+    const res = await fetch(url);
+    return res.ok ? Buffer.from(await res.arrayBuffer()) : undefined;
+  });
+  if (!image) return undefined;
+  const jpeg = await sharp(image)
     .resize(992, 556, { fit: "cover" })
     .jpeg({ quality: 85 })
     .toBuffer();
