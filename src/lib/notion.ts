@@ -285,7 +285,7 @@ async function toProject(page: Json, index: number): Promise<Project> {
   ]);
 
   return {
-    slug: text(p.Slug) || slugify(title),
+    slug: slugify(text(p.Slug) || title),
     number: String(index + 1).padStart(2, "0"),
     category: p.Category?.select?.name ?? "",
     title,
