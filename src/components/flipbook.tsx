@@ -21,7 +21,11 @@ const MIN_PAGE_WIDTH = 260;
 const LOAD_BEHIND = 1;
 const TURNS_AHEAD = 2;
 
-const SHADOW = "drop-shadow(0 22px 28px rgb(32 32 32 / 0.18)) drop-shadow(0 6px 8px rgb(32 32 32 / 0.12))";
+/**
+ * A box-shadow on its own layer under the book, not a CSS filter on the book:
+ * Safari skips filters on anything holding page-flip's 3D-transformed pages.
+ */
+const SHADOW = "0 22px 28px rgb(32 32 32 / 0.18), 0 6px 8px rgb(32 32 32 / 0.12)";
 
 function srcSet(page: Page) {
   return page.srcset.map((s) => `${s.src} ${s.width}w`).join(", ");
@@ -79,8 +83,9 @@ export function Flipbook({ pages, title }: { pages: Page[]; title: string }) {
     const images = pages.map((page, i) => {
       const el = document.createElement("div");
       if (i === 0 || i === pages.length - 1) el.dataset.density = "hard";
-      el.style.background = `#fff url("${page.preview}") center / cover no-repeat`;
       const img = document.createElement("img");
+      // On the image, not the page: page-flip rewrites each page's inline style.
+      img.style.background = `#fff url("${page.preview}") center / cover no-repeat`;
       img.alt = i === 0 ? `${title}: cover` : `${title}: page ${i + 1}`;
       img.width = page.width;
       img.height = page.height;
@@ -163,6 +168,7 @@ export function Flipbook({ pages, title }: { pages: Page[]; title: string }) {
         ? `Pages ${current + 1}–${current + 2} / ${pages.length}`
         : `Page ${current + 1} / ${pages.length}`;
   // A closed book fills only one half of the spread; slide it to the middle.
+  const closed = spread && (atStart || atEnd);
   const shift = spread && atStart ? "-25%" : spread && atEnd ? "25%" : "0%";
   const cover = pages[0];
 
@@ -194,14 +200,22 @@ export function Flipbook({ pages, title }: { pages: Page[]; title: string }) {
             style={{
               maxWidth: pageWidth,
               background: `url("${cover.preview}") center / cover no-repeat`,
-              filter: SHADOW,
+              boxShadow: SHADOW,
             }}
+          />
+        )}
+        {ready && (
+          // The book's shadow: half the width while closed on a spread, all of it when open.
+          <div
+            aria-hidden
+            className="absolute inset-y-0 bg-white transition-[left,width] duration-700 ease-out motion-reduce:transition-none"
+            style={{ left: closed ? "25%" : "0%", width: closed ? "50%" : "100%", boxShadow: SHADOW }}
           />
         )}
         <div
           ref={hostRef}
-          className={`w-full transition-[opacity,translate] duration-700 ease-out motion-reduce:transition-none ${ready ? "opacity-100" : "absolute opacity-0"}`}
-          style={{ translate: `${shift} 0`, filter: SHADOW }}
+          className={`w-full transition-[opacity,translate] duration-700 ease-out motion-reduce:transition-none ${ready ? "relative opacity-100" : "absolute opacity-0"}`}
+          style={{ translate: `${shift} 0` }}
         />
       </div>
       <div className="flex items-center gap-4 text-[13px] leading-[1.45] font-semibold text-muted">
