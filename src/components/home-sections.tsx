@@ -3,6 +3,8 @@ import Link from "next/link";
 import { site } from "@/content/site";
 import type { Project } from "@/content/types";
 import { Container, Eyebrow, Rule } from "./container";
+import playgroundPages from "@/content/playground.json";
+import { Flipbook } from "./flipbook";
 import { MediaFrame } from "./media-frame";
 
 export function Intro() {
@@ -23,18 +25,29 @@ export function Intro() {
                 </span>
               ))}
             </h1>
-            <p className="max-w-[515px] text-[16px] leading-[1.45] text-muted md:text-[18px]">
-              {intro.body}
-            </p>
-            <a
-              href="#work"
-              className="flex items-center gap-3 rounded-[6px] bg-primary px-[21px] py-3 leading-[1.45] font-semibold text-white transition-colors hover:bg-[#5a6acc]"
-            >
-              <span className="text-[15px]">{intro.cta}</span>
-              <span aria-hidden className="text-[16px]">
-                ↓
-              </span>
-            </a>
+            <p className="max-w-[570px] text-[16px] leading-[1.45] text-muted md:text-[18px]">{intro.body}</p>
+            <p className="text-[16px] leading-[1.45] font-bold text-muted md:text-[18px]">{intro.highlight}</p>
+            <div className="flex flex-wrap items-center gap-3 leading-[1.45] font-semibold">
+              <a
+                href="#work"
+                className="flex items-center gap-3 rounded-[6px] bg-primary px-[21px] py-3 text-white transition-colors hover:bg-[#5a6acc]"
+              >
+                <span className="text-[15px]">{intro.cta}</span>
+                <span aria-hidden className="text-[16px]">
+                  ↓
+                </span>
+              </a>
+              <a
+                href={site.resume}
+                download="Farhan_Fatich_Ridwan_CV.pdf"
+                className="flex items-center gap-3 rounded-[6px] bg-chip px-[21px] py-3 text-ink transition-colors hover:bg-rule"
+              >
+                <span className="text-[15px]">{intro.resumeCta}</span>
+                <span aria-hidden className="text-[16px]">
+                  ↓
+                </span>
+              </a>
+            </div>
           </div>
 
           <figure className="flex w-full max-w-[448px] shrink-0 flex-col gap-2.5 rounded-[14px] bg-chip p-3">
@@ -194,38 +207,24 @@ export function SelectedWork({ projects }: { projects: Project[] }) {
   );
 }
 
-export function About() {
-  const { about } = site;
+export function Playground() {
+  const { playground } = site;
   return (
-    <section id="about" aria-labelledby="about-title" className="scroll-mt-6">
+    <section id="playground" aria-labelledby="playground-title" className="scroll-mt-6">
       <Container>
         <Rule />
-        <div className="flex flex-col gap-10 py-12 md:py-[68px] lg:flex-row lg:items-start lg:justify-between">
-          <div className="flex flex-col gap-[13px]">
-            <Eyebrow>{about.eyebrow}</Eyebrow>
+        <div className="flex flex-col items-center gap-10 py-12 md:gap-12 md:px-10 md:pt-[54px] md:pb-[78px]">
+          <div className="flex flex-col items-center gap-3 text-center">
+            <Eyebrow>{playground.eyebrow}</Eyebrow>
             <h2
-              id="about-title"
-              className="display-56 leading-[1.05] font-bold tracking-display text-ink uppercase"
+              id="playground-title"
+              className="display-58 leading-[1.06] font-bold tracking-display text-ink uppercase"
             >
-              {about.title}
+              {playground.title}
             </h2>
-            <div className="flex max-w-[570px] flex-col gap-[23px] text-[16px] leading-[1.45] text-muted">
-              {about.body.map((paragraph) => (
-                <p key={paragraph}>{paragraph}</p>
-              ))}
-            </div>
+            <p className="max-w-[460px] text-[16px] leading-[1.45] text-muted">{playground.body}</p>
           </div>
-          <dl className="flex gap-3">
-            {about.stats.map((stat) => (
-              <div
-                key={stat.label}
-                className="flex w-full max-w-[210px] flex-col-reverse gap-1.5 rounded-xl bg-highlight px-[18px] py-5 text-ink lg:w-[210px]"
-              >
-                <dt className="text-[11px] leading-[1.45] font-semibold tracking-label uppercase">{stat.label}</dt>
-                <dd className="text-[40px] leading-[1.05] font-bold tracking-display md:text-[52px]">{stat.value}</dd>
-              </div>
-            ))}
-          </dl>
+          <Flipbook pages={playgroundPages} title={playground.bookTitle} />
         </div>
       </Container>
     </section>

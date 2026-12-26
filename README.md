@@ -18,6 +18,8 @@ The same two variables (`NOTION_TOKEN`, `NOTION_DATABASE_ID`) must be set on the
 | Route | Figma frame |
 | --- | --- |
 | `/` | Farhan Fatich Ridwan · Portfolio template |
+| `/work` | All Work · Stacked project cards |
+| `/about` | About Me · Farhan Fatich Ridwan |
 | `/work/amerta-wangsa-naga-besukih` | Amerta Wangsa & Naga Besukih |
 | `/work/warnet-war-on-the-bandwidth` | WarNet: War on The Bandwidth |
 | `/work/karakter-kemandirian` | Karakter Kemanusiaan |
@@ -52,12 +54,25 @@ The page body is the case study:
 
 Images are shown as uploaded, so crop them before uploading. The images seeded from Figma already include their framing and grey backgrounds.
 
+## Updating the sketchbook flipbook
+
+The Visual Playground section on the home page shows a PDF as a page-turning book. To replace it, install Poppler once (`brew install poppler`), then run:
+
+```bash
+npm run flipbook -- ~/Downloads/new-sketchbook.pdf
+```
+
+This writes one image per page to `public/images/playground/` and the page list to `src/content/playground.json`; commit both. The first and last pages become the book's hard covers, so an even page count reads best.
+
+To replace the CV, overwrite `public/farhan-fatich-ridwan-cv.pdf`.
+
 ## Where things live
 
 - `src/lib/notion.ts`: reads the database and turns each page into a `Project`.
 - `src/lib/content.ts`: the only place pages read project data from (`getProjects`, `getProject`, `getNextProject`), cached for an hour with `"use cache"` + `cacheLife("hours")`.
 - `src/app/media/[kind]/[id]/[key]/route.ts`: serves Notion images. Notion's file links expire after an hour, so this asks Notion for a fresh link on each request; the `key` changes when an image is replaced, so responses are cached for good. Each request is a single Notion lookup, so it stays fast even on a cold server.
 - `src/content/types.ts`: the content model.
-- `src/content/site.ts`: home page copy (intro, capabilities, about, contact links).
+- `src/content/site.ts`: page copy (home intro, capabilities, playground, About page experience, contact links).
+- `src/components/flipbook.tsx`: the sketchbook flipbook (uses `page-flip`).
 - `src/app/globals.css`: design tokens (colours, tracking), the `display-*` fluid type utility (`display-68` = 68px at 1440 wide, scaling down to half on small screens) and the sticker animation.
-- `public/images/`: the home page portrait.
+- `public/images/`: the portrait and the flipbook pages; `public/farhan-fatich-ridwan-cv.pdf` is the CV.

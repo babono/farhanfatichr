@@ -1,4 +1,4 @@
-import { About, Capabilities, Contact, Intro, SelectedWork } from "@/components/home-sections";
+import { Capabilities, Contact, Intro, Playground, SelectedWork } from "@/components/home-sections";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { getProjects } from "@/lib/content";
 
@@ -12,7 +12,7 @@ export default async function Home() {
         <Intro />
         <Capabilities />
         <SelectedWork projects={projects} />
-        <About />
+        <Playground />
         <Contact />
       </main>
       <SiteFooter />
