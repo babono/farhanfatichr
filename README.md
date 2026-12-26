@@ -62,7 +62,7 @@ The Visual Playground section on the home page shows a PDF as a page-turning boo
 npm run flipbook -- ~/Downloads/new-sketchbook.pdf
 ```
 
-This writes one image per page to `public/images/playground/` and the page list to `src/content/playground.json`; commit both. The first and last pages become the book's hard covers, so an even page count reads best.
+This writes each page at two sizes (400px and 800px wide) to `public/images/playground/`, plus the page list with a tiny blurred preview of each page to `src/content/playground.json`; commit both. Visitors only download the book when they scroll near it, and then just a few pages ahead of where they are. The first and last pages become the book's hard covers, so an even page count reads best.
 
 To replace the CV, overwrite `public/farhan-fatich-ridwan-cv.pdf`.
 

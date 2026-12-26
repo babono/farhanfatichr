@@ -4,8 +4,9 @@
  *
  *   npm run flipbook -- ~/Downloads/sketchbook.pdf
  *
- * Needs `pdftoppm` (Poppler: `brew install poppler`). Writes one WebP per page
- * to public/images/playground/ and the page list to src/content/playground.json.
+ * Needs `pdftoppm` (Poppler: `brew install poppler`). Writes each page as WebP
+ * at two widths to public/images/playground/, and the page list (with a tiny
+ * blurred preview of each page, inlined) to src/content/playground.json.
  * The first and last pages are shown as the book's hard covers.
  */
 import { execFileSync } from "node:child_process";
@@ -14,7 +15,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 
-const WIDTH = 900; // px; pages show at most ~420px wide, so this stays sharp on 2x screens
+// Pages show at most ~380px wide: 400 covers phones and 1x screens, 800 covers 2x.
+const WIDTHS = [400, 800];
+const PREVIEW_WIDTH = 16;
 
 const pdf = process.argv[2];
 if (!pdf) {
@@ -36,12 +39,22 @@ try {
 
   const pages = [];
   for (const [i, file] of rendered.entries()) {
-    const name = `page-${String(i + 1).padStart(2, "0")}.webp`;
-    const info = await sharp(path.join(tmp, file))
-      .resize({ width: WIDTH, withoutEnlargement: true })
-      .webp({ quality: 80 })
-      .toFile(path.join(outDir, name));
-    pages.push({ src: `/images/playground/${name}`, width: info.width, height: info.height });
+    const source = path.join(tmp, file);
+    const base = `page-${String(i + 1).padStart(2, "0")}`;
+    const srcset = [];
+    let size;
+    for (const width of WIDTHS) {
+      const name = `${base}-${width}.webp`;
+      size = await sharp(source).resize({ width }).webp({ quality: 78 }).toFile(path.join(outDir, name));
+      srcset.push({ src: `/images/playground/${name}`, width });
+    }
+    const preview = await sharp(source).resize({ width: PREVIEW_WIDTH }).webp({ quality: 50 }).toBuffer();
+    pages.push({
+      srcset,
+      width: size.width,
+      height: size.height,
+      preview: `data:image/webp;base64,${preview.toString("base64")}`,
+    });
   }
 
   await writeFile(path.join(root, "src/content/playground.json"), JSON.stringify(pages, null, 2) + "\n");
