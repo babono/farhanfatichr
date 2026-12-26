@@ -12,11 +12,11 @@ type Page = {
 
 /** Largest page size on desktop; the book shrinks to fit narrower screens. */
 const MAX_PAGE_HEIGHT = 540;
-/** page-flip shows one page at a time when the book is narrower than two of these. */
-const MIN_PAGE_WIDTH = 260;
+/** Smallest page width; phones show the whole spread, scaled down. */
+const MIN_PAGE_WIDTH = 120;
 /**
  * Pages loaded around the open one, so the next turns are ready before they
- * happen: two turns' worth, which is four pages on a spread and two on phones.
+ * happen: two turns' worth, which is four pages.
  */
 const LOAD_BEHIND = 1;
 const TURNS_AHEAD = 2;
@@ -34,7 +34,7 @@ function srcSet(page: Page) {
 /**
  * A page-turning book of images. Drag a corner, click a page edge, swipe, or
  * use the buttons/arrow keys. The first and last pages are hard covers. Shows
- * a two-page spread when there's room and a single page on phones.
+ * a two-page spread on every screen, scaled down to fit phones.
  *
  * Loading: until the book nears the viewport, only its cover is shown (as a
  * lazy image). Then page-flip loads, and pages are fetched a few at a time
@@ -47,13 +47,13 @@ export function Flipbook({ pages, title }: { pages: Page[]; title: string }) {
   const [near, setNear] = useState(false);
   const [ready, setReady] = useState(false);
   const [current, setCurrent] = useState(0);
-  const [spread, setSpread] = useState(true); // two pages side by side vs one at a time
+  const [turning, setTurning] = useState(false); // a page is mid-turn (dragged or animating)
 
   const { width, height } = pages[0];
   const pageHeight = MAX_PAGE_HEIGHT;
   const pageWidth = Math.round((pageHeight * width) / height);
-  // Phones get the full content width (24px gutters); otherwise one page of the spread.
-  const sizes = `(max-width: ${MIN_PAGE_WIDTH * 2 + 47}px) calc(100vw - 48px), ${pageWidth}px`;
+  // A page is half the book: half the content width (24px gutters) until the book hits full size.
+  const sizes = `(max-width: ${pageWidth * 2 + 47}px) calc(50vw - 24px), ${pageWidth}px`;
 
   // Start loading when the book is within about a screen of the viewport.
   useEffect(() => {
@@ -99,9 +99,8 @@ export function Flipbook({ pages, title }: { pages: Page[]; title: string }) {
     host.append(root);
 
     // Give pages near `index` their real image; the rest keep their preview for now.
-    let pagesPerTurn = host.clientWidth < MIN_PAGE_WIDTH * 2 ? 1 : 2;
     const load = (index: number) => {
-      const ahead = TURNS_AHEAD * pagesPerTurn;
+      const ahead = TURNS_AHEAD * 2;
       for (let i = Math.max(0, index - LOAD_BEHIND); i <= Math.min(pages.length - 1, index + ahead); i++) {
         const img = images[i];
         if (img.srcset) continue;
@@ -121,10 +120,10 @@ export function Flipbook({ pages, title }: { pages: Page[]; title: string }) {
         size: "stretch",
         minWidth: MIN_PAGE_WIDTH,
         maxWidth: pageWidth,
-        minHeight: 198,
+        minHeight: Math.round((MIN_PAGE_WIDTH * pageHeight) / pageWidth),
         maxHeight: pageHeight,
         showCover: true,
-        usePortrait: true,
+        usePortrait: false,
         mobileScrollSupport: true,
         maxShadowOpacity: 0.35,
         flippingTime: reduceMotion ? 1 : 800,
@@ -134,12 +133,8 @@ export function Flipbook({ pages, title }: { pages: Page[]; title: string }) {
         setCurrent(index);
         load(index);
       });
-      book.on("changeOrientation", (e) => {
-        pagesPerTurn = e.data === "landscape" ? 2 : 1;
-        setSpread(e.data === "landscape");
-      });
+      book.on("changeState", (e) => setTurning(e.data === "flipping" || e.data === "user_fold"));
       book.loadFromHTML(root.querySelectorAll<HTMLElement>(":scope > div"));
-      setSpread(book.getOrientation() === "landscape");
       bookRef.current = book;
       setReady(true);
     });
@@ -164,12 +159,12 @@ export function Flipbook({ pages, title }: { pages: Page[]; title: string }) {
     ? "Cover"
     : atEnd
       ? "Back cover"
-      : spread
-        ? `Pages ${current + 1}–${current + 2} / ${pages.length}`
-        : `Page ${current + 1} / ${pages.length}`;
+      : `Pages ${current + 1}–${current + 2} / ${pages.length}`;
   // A closed book fills only one half of the spread; slide it to the middle.
-  const closed = spread && (atStart || atEnd);
-  const shift = spread && atStart ? "-25%" : spread && atEnd ? "25%" : "0%";
+  const closed = atStart || atEnd;
+  const shift = atStart ? "-25%" : atEnd ? "25%" : "0%";
+  // Spreads next to a cover, where the next turn may open or close the book.
+  const edgeSpread = current <= 2 || current >= last - 2;
   const cover = pages[0];
 
   return (
@@ -196,7 +191,7 @@ export function Flipbook({ pages, title }: { pages: Page[]; title: string }) {
             height={cover.height}
             loading="lazy"
             decoding="async"
-            className="mx-auto block h-auto w-full min-[568px]:w-1/2"
+            className="mx-auto block h-auto w-1/2"
             style={{
               maxWidth: pageWidth,
               background: `url("${cover.preview}") center / cover no-repeat`,
@@ -204,19 +199,27 @@ export function Flipbook({ pages, title }: { pages: Page[]; title: string }) {
             }}
           />
         )}
-        {ready && (
-          // The book's shadow: half the width while closed on a spread, all of it when open.
-          <div
-            aria-hidden
-            className="absolute inset-y-0 bg-white transition-[left,width] duration-700 ease-out motion-reduce:transition-none"
-            style={{ left: closed ? "25%" : "0%", width: closed ? "50%" : "100%", boxShadow: SHADOW }}
-          />
-        )}
         <div
-          ref={hostRef}
           className={`w-full transition-[opacity,translate] duration-700 ease-out motion-reduce:transition-none ${ready ? "relative opacity-100" : "absolute opacity-0"}`}
           style={{ translate: `${shift} 0` }}
-        />
+        >
+          {ready && (
+            // The book's shadow, moving with it. Closed, the book is one half of the
+            // spread, so the shadow is too. It hides while the book is opening or
+            // closing, so it never outlines a half where the page has just left.
+            <div
+              aria-hidden
+              className="absolute inset-y-0 transition-opacity duration-200 motion-reduce:transition-none"
+              style={{
+                left: atStart ? "50%" : "0%",
+                width: closed ? "50%" : "100%",
+                opacity: turning && edgeSpread ? 0 : 1,
+                boxShadow: SHADOW,
+              }}
+            />
+          )}
+          <div ref={hostRef} className="relative" />
+        </div>
       </div>
       <div className="flex items-center gap-4 text-[13px] leading-[1.45] font-semibold text-muted">
         <button
