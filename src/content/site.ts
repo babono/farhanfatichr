@@ -1,16 +1,16 @@
 export const site = {
   name: "Farhan Fatich Ridwan",
-  location: "Based in Bali, ID",
-  footerLocation: "Bali, Indonesia",
+  location: "Based in Java, ID",
+  footerLocation: "Java, Indonesia",
   resume: "/farhan-fatich-ridwan-cv.pdf",
   description:
-    "Illustrator based in Bali with 5+ years and 200+ projects, from apparel and merch to digital products.",
+    "Illustrator based in Java with 5+ years and 200+ projects, from apparel and merch to digital products.",
 
   intro: {
     greeting: "Hey, I’m Farhan",
     headlineAccent: "Illustrator",
     headline: ["With a product", "designer's mind"],
-    body: "Illustrator based in Bali with 5+ years and 200+ projects, from apparel and merch to digital products. I turn ideas into visuals that tell a story and work in the real world.",
+    body: "Illustrator based in Java with 5+ years and 200+ projects, from apparel and merch to digital products. I turn ideas into visuals that tell a story and work in the real world.",
     cta: "Explore my work",
     portrait: {
       src: "/images/home/portrait.webp",
@@ -48,7 +48,7 @@ export const site = {
     eyebrow: "03 / About",
     title: "A little about me",
     body: [
-      "I'm Farhan Fatich Ridwan, an illustrator based in Bali. For over five years, I've created vector illustration, pop art, and fantasy artwork for clients in Indonesia and abroad.",
+      "I'm Farhan Fatich Ridwan, an illustrator based in Java. For over five years, I've created vector illustration, pop art, and fantasy artwork for clients in Indonesia and abroad.",
       "With a degree in graphic design from Universitas Brawijaya and hands-on experience in UI/UX at Apple Developer Academy, I don't just make images that look good. I make visuals that tell a story and work in real products.",
     ],
     stats: [
