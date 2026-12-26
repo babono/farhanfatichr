@@ -15,8 +15,8 @@ export const site = {
     cta: "Explore my work",
     resumeCta: "Download resume",
     portrait: {
-      src: "/images/home/portrait.webp",
-      alt: "Portrait of Farhan Fatich Ridwan in front of an orange and blue striped background",
+      src: "/images/home/portrait-sunset.webp",
+      alt: "Farhan Fatich Ridwan smiling in a cap and vest, with mountains and an orange sunset behind him",
       label: "Portrait / 01",
       caption: "Farhan Fatich Ridwan",
       captionRight: "Illustration & design",
