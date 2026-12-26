@@ -1,14 +1,18 @@
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import type { Project } from "@/content/types";
 import { fetchProjects } from "./notion";
 
 /**
  * Single entry point for project content, read from the Notion database.
- * Cached for an hour, so edits in Notion show up on the site within the hour.
+ * Cached for an hour, so edits in Notion show up on the site within the hour,
+ * or straight away after a call to /api/refresh, which clears this tag.
  */
+export const PROJECTS_TAG = "notion-projects";
+
 export async function getProjects(): Promise<Project[]> {
   "use cache";
   cacheLife("hours");
+  cacheTag(PROJECTS_TAG);
   return fetchProjects();
 }
 

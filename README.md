@@ -11,7 +11,7 @@ npm run dev     # http://localhost:3000
 npm run build   # production build
 ```
 
-The same two variables (`NOTION_TOKEN`, `NOTION_DATABASE_ID`) must be set on the host (e.g. Vercel project settings) for deploys.
+The same variables (`NOTION_TOKEN`, `NOTION_DATABASE_ID`, and optionally `REFRESH_SECRET`) must be set on the host (e.g. Vercel project settings) for deploys.
 
 ## Pages
 
@@ -27,6 +27,12 @@ The same two variables (`NOTION_TOKEN`, `NOTION_DATABASE_ID`) must be set on the
 ## Editing projects in Notion
 
 Projects live in the **Farhan Fatich Ridwan Portfolio** database. Each row is one project; only rows with **Published** ticked appear, ordered by **Order**. Changes show up on the site within an hour.
+
+### Showing Notion changes straight away
+
+Open `https://farhanfatichr.vercel.app/api/refresh?secret=<REFRESH_SECRET>` (bookmark it). It clears the cached Notion content, so the next page load shows the latest. It needs `REFRESH_SECRET` set in Vercel (Settings → Environment Variables, then redeploy once); use any long random string, e.g. from `openssl rand -hex 24`.
+
+To make it automatic, add a database automation in Notion: trigger "Page added" / "Property edited", action **Send webhook**, URL as above. It also accepts the secret as an `x-refresh-secret` header instead of in the URL.
 
 | Column | Used for |
 | --- | --- |
