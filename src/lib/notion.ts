@@ -53,11 +53,15 @@ function limiter(max: number) {
 // Notion allows ~3 requests a second on average.
 const notionSlot = limiter(3);
 const imageSlot = limiter(8);
+/** A stalled image request is abandoned (and retried) after this many ms. */
+export const IMAGE_TIMEOUT = 10_000;
 
 /** True for dropped connections and resets, which are worth retrying (HTTP errors are not). */
 function isNetworkError(error: unknown) {
   const e = error as { code?: string; cause?: { code?: string } };
-  return error instanceof TypeError || /^(ECONNRESET|ETIMEDOUT|EPIPE|UND_ERR)/.test(e?.cause?.code ?? e?.code ?? "");
+  if (error instanceof TypeError) return true; // undici's "fetch failed" / "terminated"
+  if ((error as Error)?.name === "TimeoutError") return true; // AbortSignal.timeout
+  return /^(ECONNRESET|ETIMEDOUT|EPIPE|UND_ERR)/.test(e?.cause?.code ?? e?.code ?? "");
 }
 
 /** Runs `fn` again, with backoff, when the network drops mid-request. */
@@ -139,7 +143,11 @@ async function measure(url: string): Promise<{ width: number; height: number }> 
   for (const range of ["bytes=0-131071", undefined]) {
     const bytes = await imageSlot(() =>
       withRetry(async () => {
-        const res = await fetch(url, { headers: range ? { Range: range } : {} });
+        const res = await fetch(url, {
+          headers: range ? { Range: range } : {},
+          // Reading the whole file (no range) takes longer than the first 128KB.
+          signal: AbortSignal.timeout(range ? IMAGE_TIMEOUT : IMAGE_TIMEOUT * 3),
+        });
         if (!res.ok) throw new Error(`Image ${res.status}: ${url.split("?")[0]}`);
         return new Uint8Array(await res.arrayBuffer());
       }),

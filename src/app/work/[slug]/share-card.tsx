@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ImageResponse } from "next/og";
 import sharp from "sharp";
 import { getProject, getProjects } from "@/lib/content";
-import { freshImageUrl, withRetry } from "@/lib/notion";
+import { freshImageUrl, IMAGE_TIMEOUT, withRetry } from "@/lib/notion";
 
 /*
  * Share card for a project page, in the style of the site-wide card
@@ -42,7 +42,7 @@ async function coverDataUrl(src: string): Promise<string | undefined> {
   const url = await freshImageUrl(kind, id);
   if (!url) return undefined;
   const image = await withRetry(async () => {
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(IMAGE_TIMEOUT * 2) });
     return res.ok ? Buffer.from(await res.arrayBuffer()) : undefined;
   });
   if (!image) return undefined;

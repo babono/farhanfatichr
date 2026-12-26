@@ -25,9 +25,12 @@ export function MediaFrame({
   priority = false,
   sizes = sizesFor(COLUMN),
   background = "bg-stage",
+  aspect,
   className = "",
 }: {
   media: Media;
+  /** Crop to this aspect ratio (e.g. "16 / 9") instead of the image's own. */
+  aspect?: string;
   radius?: number;
   priority?: boolean;
   sizes?: string;
@@ -37,7 +40,7 @@ export function MediaFrame({
   return (
     <div
       className={`relative w-full overflow-hidden ${background} ${className}`}
-      style={{ aspectRatio: `${media.width} / ${media.height}`, borderRadius: radius }}
+      style={{ aspectRatio: aspect ?? `${media.width} / ${media.height}`, borderRadius: radius }}
     >
       <Image src={media.src} alt={media.alt} fill priority={priority} sizes={sizes} className="object-cover" />
     </div>

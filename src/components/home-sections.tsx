@@ -181,9 +181,9 @@ export function SelectedWork({ projects }: { projects: Project[] }) {
                 {work.title}
               </h2>
             </div>
-            <a href="#work" className="text-[16px] leading-[1.45] text-muted transition-colors hover:text-ink">
+            <Link href="/work" className="text-[16px] leading-[1.45] text-muted transition-colors hover:text-ink">
               {work.viewAll}
-            </a>
+            </Link>
           </div>
           {projects.map((project) => (
             <ProjectCard key={project.slug} project={project} />

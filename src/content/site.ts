@@ -2,6 +2,7 @@ export const site = {
   name: "Farhan Fatich Ridwan",
   location: "Based in Bali, ID",
   footerLocation: "Bali, Indonesia",
+  resume: "/farhan-fatich-ridwan-cv.pdf",
   description:
     "Illustrator based in Bali with 5+ years and 200+ projects, from apparel and merch to digital products.",
 
@@ -54,6 +55,74 @@ export const site = {
       { value: "5+", label: "Years of experience" },
       { value: "200+", label: "Projects delivered" },
     ],
+  },
+
+  allWork: {
+    eyebrow: "Portfolio",
+    title: "All work",
+  },
+
+  aboutPage: {
+    eyebrow: "About me",
+    title: "Farhan",
+    role: "Illustrator & Visual Designer based in Indonesia.",
+    bio: "I create illustrations and visual designs that bring ideas to life. My work combines visual storytelling, creative exploration, and graphic design to make ideas tangible.",
+    snapshotLabel: "Career snapshot",
+    stats: [
+      { value: "5+", label: "Years of experience" },
+      { value: "200+", label: "Projects completed" },
+    ],
+    portraitLabel: "Farhan Fatich Ridwan",
+    experienceLabel: "Experience",
+    // `bulleted: false` shows the highlights as paragraphs instead of a list.
+    experience: [
+      {
+        role: "Illustrator",
+        organization: "Freelance",
+        dates: "Sep 2021 – Present",
+        location: "Indonesia · Remote",
+        highlights: [
+          "Completed 200+ projects worldwide.",
+          "Adapted to multiple illustration styles and collaborated with clients on concept development.",
+        ],
+      },
+      {
+        role: "Visual Designer",
+        organization: "Apple Developer Academy @ BINUS, Bali · Apprenticeship",
+        dates: "Feb 2026 – Dec 2026",
+        location: "Bali, Indonesia · On-site",
+        bulleted: false,
+        highlights: [
+          "Worked as the graphic designer on a six-person team for Kotek, an iPhone and iPad app paired with a custom ESP32 sensor kit that helps young Balinese people practice the gangsa.",
+          "Kotek was one of 3 out of 41 projects from the Bali academy selected for the Indonesia Graduate Showcase 2026 in Jakarta. It was featured by IDN Times, Uzone, and kumparan.",
+        ],
+      },
+      {
+        role: "Illustrator & Asset Designer",
+        organization: "Rexgraphic Studio · Freelance",
+        dates: "Oct 2025 – Feb 2026",
+        location: "East Java, Indonesia · Hybrid",
+        highlights: [
+          "Finalized illustration assets for multi-platform applications.",
+          "Contributed to the development of 150+ digital brushes.",
+        ],
+      },
+      {
+        role: "Illustrator",
+        organization: "Dotstruction Studio · Internship",
+        dates: "Aug 2024 – Jan 2025",
+        location: "Malang Regency, East Java, Indonesia · On-site",
+        highlights: [
+          "Researched visual references and developed illustration concepts.",
+          "Produced 30+ illustrations under studio review.",
+        ],
+      },
+    ],
+    resume: {
+      title: "Want more details?",
+      body: "View my full resume for complete work history and qualifications.",
+      action: "Download CV",
+    },
   },
 
   contact: {

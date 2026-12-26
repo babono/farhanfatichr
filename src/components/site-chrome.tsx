@@ -2,14 +2,16 @@ import Link from "next/link";
 import { site } from "@/content/site";
 import { Container, Rule } from "./container";
 
-const navLinks = [
-  { label: "Work", href: "/#work" },
-  { label: "About", href: "/#about" },
-  { label: "Contact", href: "/#contact" },
+type Section = "work" | "about";
+
+const navLinks: { label: string; href: string; section?: Section }[] = [
+  { label: "Work", href: "/work", section: "work" },
+  { label: "About", href: "/about", section: "about" },
+  { label: "Resume", href: site.resume },
 ];
 
-/** Home page header: name, section links, location. */
-export function SiteHeader() {
+/** Site header: name, page links (the current one highlighted), location. */
+export function SiteHeader({ current }: { current?: Section }) {
   return (
     <header>
       <Container>
@@ -17,16 +19,29 @@ export function SiteHeader() {
           <Link href="/" className="text-[15px] leading-[1.45] font-semibold text-ink">
             {site.name}
           </Link>
-          <nav aria-label="Sections" className="flex gap-5 text-[14px] leading-[1.45] font-semibold sm:gap-8">
-            {navLinks.map((link, i) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={`transition-colors hover:text-primary ${i === 0 ? "text-muted" : "text-ink"}`}
-              >
-                {link.label}
-              </Link>
-            ))}
+          <nav aria-label="Main" className="flex gap-5 text-[14px] leading-[1.45] font-semibold sm:gap-8">
+            {navLinks.map((link) =>
+              link.section ? (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  aria-current={link.section === current ? "page" : undefined}
+                  className={`transition-colors hover:text-link ${link.section === current ? "text-link" : "text-ink"}`}
+                >
+                  {link.label}
+                </Link>
+              ) : (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-ink transition-colors hover:text-link"
+                >
+                  {link.label}
+                </a>
+              ),
+            )}
           </nav>
           <p className="hidden text-[12px] leading-[1.45] font-semibold tracking-label text-muted uppercase md:block">
             {site.location}
@@ -38,7 +53,7 @@ export function SiteHeader() {
   );
 }
 
-/** Project page header: name and a link back to the selected work list. */
+/** Project page header: name and a link back to the full work list. */
 export function ProjectHeader() {
   return (
     <header className="bg-nav">
@@ -48,10 +63,10 @@ export function ProjectHeader() {
             {site.name}
           </Link>
           <Link
-            href="/#work"
+            href="/work"
             className="text-[13px] leading-[20px] font-semibold tracking-label whitespace-pre text-muted uppercase transition-colors hover:text-ink"
           >
-            {"←  Selected work"}
+            {"←  All work"}
           </Link>
         </div>
       </Container>
