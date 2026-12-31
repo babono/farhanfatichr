@@ -20,6 +20,9 @@
 # production
 /build
 
+# made by scripts/resize-images.mjs on every dev/build
+/public/resized/
+
 # misc
 .DS_Store
 *.pem

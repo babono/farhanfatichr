@@ -72,6 +72,15 @@ This writes each page at two sizes (400px and 800px wide) to `public/images/play
 
 To replace the CV, overwrite `public/farhan-fatich-ridwan-cv.pdf`.
 
+## Images
+
+Images are resized by the site itself, not by Vercel's image optimizer (its free plan allows 5,000 resizes a month for the whole account). `src/lib/image-loader.ts` points `next/image` at:
+
+- `/media/…?w=<width>` for Notion images: the route fetches the image from Notion and resizes it with sharp; the CDN caches each width.
+- `/resized/images/…-<width>.webp` for pictures in `public/images`: made by `npm run images` (`scripts/resize-images.mjs`), which runs by itself before `dev` and `build`.
+
+The allowed widths are in `src/lib/image-widths.json`.
+
 ## Where things live
 
 - `src/lib/notion.ts`: reads the database and turns each page into a `Project`.
