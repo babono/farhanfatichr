@@ -53,6 +53,8 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/media/[kind]
       "Content-Type": contentType,
       "Cache-Control": current ? "public, max-age=31536000, immutable" : "public, max-age=300",
       "X-Content-Type-Options": "nosniff",
+      // Keeps an uploaded SVG from running scripts if opened directly.
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
     },
   });
 }

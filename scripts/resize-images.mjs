@@ -21,7 +21,7 @@ for (const file of pictures) {
       sharp(`public/images/${file}`)
         .rotate()
         .resize({ width, withoutEnlargement: true })
-        .webp({ quality: 80 })
+        .webp({ quality: 78 })
         .toFile(`public/resized/images/${name}-${width}.webp`),
     ),
   );
