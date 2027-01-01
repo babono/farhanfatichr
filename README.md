@@ -26,7 +26,7 @@ The same variables (`NOTION_TOKEN`, `NOTION_DATABASE_ID`, and optionally `REFRES
 
 ## Editing projects in Notion
 
-Projects live in the **Farhan Fatich Ridwan Portfolio** database. Each row is one project; only rows with **Published** ticked appear, ordered by **Order**. Changes show up on the site within an hour.
+Projects live in the **Farhan Fatich Ridwan Portfolio** database. Each row is one project; only rows with **Published** ticked appear, ordered by **Order**. The home page shows the first 5; All work shows them all. Changes show up on the site within an hour.
 
 ### Showing Notion changes straight away
 

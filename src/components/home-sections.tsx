@@ -177,6 +177,9 @@ function ProjectCard({ project }: { project: Project }) {
   );
 }
 
+/** Projects shown on the home page, first by Order; the rest are on /work. */
+const HOME_PROJECTS = 5;
+
 export function SelectedWork({ projects }: { projects: Project[] }) {
   const { work } = site;
   return (
@@ -198,7 +201,7 @@ export function SelectedWork({ projects }: { projects: Project[] }) {
               {work.viewAll}
             </Link>
           </div>
-          {projects.map((project) => (
+          {projects.slice(0, HOME_PROJECTS).map((project) => (
             <ProjectCard key={project.slug} project={project} />
           ))}
         </div>
