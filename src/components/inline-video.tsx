@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 /**
  * A muted, looping video that plays only while on screen (like a GIF), with
@@ -10,7 +10,9 @@ import { useEffect, useRef } from "react";
 export function InlineVideo({ src, label }: { src: string; label: string }) {
   const ref = useRef<HTMLVideoElement>(null);
 
-  useEffect(() => {
+  // A layout effect, so its cleanup also runs when Next.js hides this page on
+  // navigation (it keeps recent pages mounted, hidden, to restore them quickly).
+  useLayoutEffect(() => {
     const video = ref.current;
     if (!video) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -26,7 +28,10 @@ export function InlineVideo({ src, label }: { src: string; label: string }) {
       { rootMargin: "200px 0px" },
     );
     observer.observe(video);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      video.pause(); // otherwise a hidden page keeps playing in the background
+    };
   }, [src]);
 
   return (
