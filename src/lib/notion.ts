@@ -178,6 +178,96 @@ async function toMedia(kind: "block" | "cover", id: string, file: NotionFile, ra
   } satisfies Media;
 }
 
+/**
+ * A video block: an uploaded (or linked) video file, served through
+ * `/media/video/...` so its link never expires, or a YouTube/Vimeo player.
+ */
+async function toVideo(id: string, file: NotionFile, rawCaption: string, fallbackAlt: string): Promise<Media> {
+  const url = fileUrl(file);
+  const text = parseCaption(rawCaption, fallbackAlt);
+  const embed = file.type === "external" ? embedUrl(url) : undefined;
+  if (embed) return { kind: "embed", src: embed, ...text, width: 16, height: 9 };
+  const size = await videoSize(url).catch((error) => {
+    console.warn(`Couldn't read the size of video ${id}, using 16:9:`, error);
+    return { width: 1920, height: 1080 };
+  });
+  return { kind: "video", src: `/media/video/${id}/${fileKey(url)}`, ...text, ...size };
+}
+
+/** The player URL for a YouTube or Vimeo link, or undefined for anything else. */
+function embedUrl(url: string) {
+  const { hostname, pathname, searchParams } = new URL(url);
+  const host = hostname.replace(/^(www|m)\./, "");
+  const youtube =
+    host === "youtu.be"
+      ? pathname.slice(1)
+      : host === "youtube.com"
+        ? (searchParams.get("v") ?? pathname.match(/^\/(?:embed|shorts|live)\/([\w-]+)/)?.[1])
+        : undefined;
+  if (youtube) return `https://www.youtube-nocookie.com/embed/${youtube}`;
+  const vimeo = host === "vimeo.com" ? pathname.match(/^\/(\d+)/)?.[1] : undefined;
+  if (vimeo) return `https://player.vimeo.com/video/${vimeo}`;
+  return undefined;
+}
+
+/**
+ * Width and height of an MP4/MOV video, from its video track header. Walks the
+ * top-level boxes with range requests, so only the `moov` box is downloaded,
+ * wherever it sits in the file.
+ */
+async function videoSize(url: string): Promise<{ width: number; height: number }> {
+  const range = (from: number, to: number) =>
+    imageSlot(() =>
+      withRetry(async () => {
+        const res = await fetch(url, { headers: { Range: `bytes=${from}-${to}` }, signal: AbortSignal.timeout(IMAGE_TIMEOUT * 3) });
+        if (res.status !== 206) throw new Error(`Video ${res.status}: ranges not supported`);
+        return Buffer.from(await res.arrayBuffer());
+      }),
+    );
+  let offset = 0;
+  for (let box = 0; box < 20; box++) {
+    const head = await range(offset, offset + 15);
+    if (head.length < 8) break;
+    const type = head.toString("latin1", 4, 8);
+    let size = head.readUInt32BE(0);
+    if (size === 1) size = Number(head.readBigUInt64BE(8));
+    if (type === "moov") {
+      const size2d = trackSize(await range(offset + 8, offset + size - 1));
+      if (size2d) return size2d;
+      break;
+    }
+    if (size < 8) break; // size 0: the box runs to the end of the file, so no moov after it
+    offset += size;
+  }
+  throw new Error("no video track found");
+}
+
+/** Finds the first track header with a picture size inside a `moov` box's contents. */
+function trackSize(moov: Buffer): { width: number; height: number } | undefined {
+  const boxes = function* (buf: Buffer, start: number, end: number): Generator<[string, number, number]> {
+    for (let at = start; at + 8 <= end; ) {
+      const size = buf.readUInt32BE(at);
+      if (size < 8 || at + size > end) return;
+      yield [buf.toString("latin1", at + 4, at + 8), at + 8, at + size];
+      at += size;
+    }
+  };
+  for (const [type, start, end] of boxes(moov, 0, moov.length)) {
+    if (type !== "trak") continue;
+    for (const [inner, from] of boxes(moov, start, end)) {
+      if (inner !== "tkhd") continue;
+      const version = moov[from];
+      const matrix = from + (version === 1 ? 52 : 40);
+      const width = moov.readUInt32BE(matrix + 36) / 65536;
+      const height = moov.readUInt32BE(matrix + 40) / 65536;
+      if (!width || !height) continue; // an audio track
+      const turned = moov.readInt32BE(matrix + 4) !== 0; // rotated 90° (portrait phone video)
+      return turned ? { width: height, height: width } : { width, height };
+    }
+  }
+  return undefined;
+}
+
 /** Splits at the first `separator`; both halves trimmed, the second empty if absent. */
 function splitOnce(value: string, separator: string): [string, string] {
   const at = value.indexOf(separator);
@@ -229,11 +319,14 @@ async function parseBody(pageId: string, title: string) {
   let eyebrow = "";
 
   const image = (block: Json) =>
-    toMedia("block", block.id, block.image, plain(block.image.caption), section?.title ?? title);
+    block.type === "video"
+      ? toVideo(block.id, block.video, plain(block.video.caption), section?.title ?? title)
+      : toMedia("block", block.id, block.image, plain(block.image.caption), section?.title ?? title);
   const addRow = (row: Promise<Media>[]) => {
     if (row.length) (section ? section.rows : featured).push(row);
   };
-  const isImageColumn = (column: Json[]) => column.length > 0 && column.every((b) => b.type === "image");
+  const isMedia = (block: Json) => block.type === "image" || block.type === "video";
+  const isImageColumn = (column: Json[]) => column.length > 0 && column.every(isMedia);
 
   for (const block of blocks) {
     switch (block.type) {
@@ -257,6 +350,7 @@ async function parseBody(pageId: string, title: string) {
         if (section && block.paragraph.rich_text.length) section.body.push(toParagraph(block.paragraph.rich_text));
         break;
       case "image":
+      case "video":
         addRow([image(block)]);
         break;
       case "column_list": {
@@ -268,7 +362,7 @@ async function parseBody(pageId: string, title: string) {
           for (const b of columns.flat()) {
             if (b.type === "paragraph" && b.paragraph.rich_text.length) {
               section.body.push(toParagraph(b.paragraph.rich_text));
-            } else if (b.type === "image" && !section.aside) {
+            } else if (isMedia(b) && !section.aside) {
               section.aside = image(b);
             }
           }
@@ -356,11 +450,12 @@ async function loadProjects(): Promise<Project[]> {
   return Promise.all(result.results.map(toProject));
 }
 
-/** A fresh, signed URL for an image the site serves at `/media/<kind>/<id>/...`. */
+/** A fresh, signed URL for a file the site serves at `/media/<kind>/<id>/...`. */
 export async function freshImageUrl(kind: string, id: string): Promise<string | undefined> {
-  if (kind === "block") {
+  if (kind === "block" || kind === "video") {
     const block = await notion(`blocks/${id}`);
-    return block.type === "image" ? fileUrl(block.image) : undefined;
+    const type = kind === "block" ? "image" : "video";
+    return block.type === type ? fileUrl(block[type]) : undefined;
   }
   if (kind === "cover") {
     const page = await notion(`pages/${id}`);

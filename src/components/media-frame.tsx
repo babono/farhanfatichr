@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { CSSProperties } from "react";
 import type { Media } from "@/content/types";
+import { InlineVideo } from "./inline-video";
 
 /** Content column width in the 1440px design. */
 const COLUMN = 1168;
@@ -15,7 +16,7 @@ export function sizesFor(designWidth: number) {
 }
 
 /**
- * An image in a rounded frame at its own aspect ratio. Crops, padding and
+ * An image (or video, or YouTube/Vimeo player) in a rounded frame at its own aspect ratio. Crops, padding and
  * backgrounds from the design are part of the image itself, so the frame only
  * adds rounding and a light grey behind transparent images.
  */
@@ -42,7 +43,20 @@ export function MediaFrame({
       className={`relative w-full overflow-hidden ${background} ${className}`}
       style={{ aspectRatio: aspect ?? `${media.width} / ${media.height}`, borderRadius: radius }}
     >
-      <Image src={media.src} alt={media.alt} fill priority={priority} sizes={sizes} className="object-cover" />
+      {media.kind === "video" ? (
+        <InlineVideo src={media.src} label={media.alt} />
+      ) : media.kind === "embed" ? (
+        <iframe
+          src={media.src}
+          title={media.alt}
+          loading="lazy"
+          allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+          allowFullScreen
+          className="absolute inset-0 h-full w-full border-0"
+        />
+      ) : (
+        <Image src={media.src} alt={media.alt} fill priority={priority} sizes={sizes} className="object-cover" />
+      )}
     </div>
   );
 }

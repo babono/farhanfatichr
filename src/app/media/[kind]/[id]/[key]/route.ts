@@ -6,7 +6,7 @@ import { fileKey, freshImageUrl } from "@/lib/notion";
 const WIDTHS = [...imageSizes, ...deviceSizes];
 
 /**
- * Serves a Notion image at a stable URL, resized to `?w=` (one of the widths in
+ * Serves a Notion image (or, under /media/video/, a video) at a stable URL, resized to `?w=` (one of the widths in
  * image-widths.json, asked for by next/image through src/lib/image-loader.ts).
  * Without `w` the original is served. The CDN caches each width, so an image
  * is fetched and resized once per width, not on every visit.
@@ -28,6 +28,16 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/media/[kind]
 
   const url = await freshImageUrl(kind, id).catch(() => undefined);
   if (!url) return new Response("Not found", { status: 404 });
+
+  // Videos go straight to Notion's file: it supports the range requests video
+  // players need (Safari won't play without them), and nothing is resized.
+  // The link is good for an hour, so the CDN keeps the redirect for half that.
+  if (kind === "video") {
+    return new Response(null, {
+      status: 302,
+      headers: { Location: url, "Cache-Control": "public, max-age=0, s-maxage=1800" },
+    });
+  }
 
   const upstream = await fetch(url).catch(() => fetch(url)); // one retry if the connection drops
   if (!upstream.ok || !upstream.body) return new Response("Image unavailable", { status: 502 });

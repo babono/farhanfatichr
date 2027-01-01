@@ -57,6 +57,7 @@ The page body is the case study:
 - **An image**, or **images side by side in columns**, form a row; images in a row are shown at the same height.
 - **Text in one column next to an image in another** puts the image beside the text.
 - **Image captions**: `Visible caption | alt text`, or `| alt text` for no visible caption. Alt text describes the image for screen readers.
+- **Videos** work anywhere an image does: upload an MP4 (or MOV) into a video block, or paste a YouTube/Vimeo link. Uploaded videos play muted and looping while on screen, with controls to unmute. Captions work the same as for images. Keep uploads small (a few MB): they're streamed straight from Notion.
 
 Images are shown as uploaded, so crop them before uploading. The images seeded from Figma already include their framing and grey backgrounds.
 

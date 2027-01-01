@@ -15,11 +15,16 @@ export type Span = {
 export type Paragraph = Span[];
 
 export type Media = {
+  /**
+   * What `src` points at: an image (default), a video file, or a player page
+   * to show in an iframe (YouTube, Vimeo).
+   */
+  kind?: "video" | "embed";
   src: string;
   alt: string;
   /** Visible caption under the image. */
   caption?: string;
-  /** Natural pixel size of the image; drives aspect ratio and row proportions. */
+  /** Natural pixel size; drives aspect ratio and row proportions (16:9 for embeds). */
   width: number;
   height: number;
 };
